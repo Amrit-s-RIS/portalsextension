@@ -136,8 +136,15 @@
   // Any keyword as a whole word in text ("Calc" doesn't match "Calculus").
   const wholeWordMatch = (text, kws) => splitKw(kws).some(k => hasKw(text, k, true));
 
+  // "AP Calc BC (B) 0213/02" -> "AP Calc BC". The (letter) is the period and the number the section; both vary
+  // by student, so they're left out of matching (and a period "(C)" can't look like part of "Phys C").
+  const courseName = name => {
+    const s = String(name == null ? '' : name).trim();
+    return s.replace(/\s*\([A-Za-z0-9]{1,3}\)\s*[\d/.-]*$/, '').trim() || s;
+  };
+
   const matchClassRule = (className, rules) =>
-    (rules || []).find(r => r && r.match && wholeWordMatch(className, r.match)) || null;
+    (rules || []).find(r => r && r.match && wholeWordMatch(courseName(className), r.match)) || null;
 
   const isCatchAll = key => splitKw(key).includes('*');
 
@@ -479,7 +486,7 @@
         (unused.length ? ` Rules not used here: ${unused.map(r => `${r.name} (${r.match})`).join(', ')}.` : ''));
     }
     for (const r of unused) {
-      const taken = classNames.filter(c => wholeWordMatch(c, r.match));
+      const taken = classNames.filter(c => wholeWordMatch(courseName(c), r.match));
       if (taken.length) {
         warnings.push(`Rule "${r.name}" matches ${taken.join(', ')}, but an earlier rule (${[...new Set(taken.map(c => ruleFor[c].name))].join(', ')}) ` +
           `took ${taken.length > 1 ? 'them' : 'it'}. Move "${r.name}" up on the Rules page if it's the right one.`);
@@ -519,7 +526,7 @@
 
   return {
     isNum, num, round2, parseScore, parseDate, ROLES, ROLE_NAMES, detectFields, fieldsTable,
-    splitKw, wordStartMatch, wholeWordMatch, matchClassRule, matchCategory,
+    splitKw, wordStartMatch, wholeWordMatch, courseName, matchClassRule, matchCategory,
     roundQLS, letterFor, extractAssignments, computeClass, orderTerms, latestTerm,
     compute, validateRules, ALL_TERMS,
   };

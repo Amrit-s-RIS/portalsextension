@@ -74,11 +74,11 @@
     B('Fundamentals of Art', 'Classwork', 'Color wheel', 50, 50),
     B('Fundamentals of Art', 'Final Project', 'Portfolio', '', 100),
     B('Fundamentals of Art', 'Engagement', 'Sketchbook', 10, 10),
-    // IB English HL: no syllabus -> total points; one score only as a %
-    B('IB English HL', 'Essays', 'Paper 1 practice', 16, 20),
-    B('IB English HL', 'Classwork', 'Annotations', '', '', { Pct: '90' }),
-    B('IB English HL', 'Essays', 'Paper 2 practice', 'EX', 20),
-    B('IB English HL', 'Essays', 'Semester 2 essay', '', 20, { Term: 'S2' }),
+    // IB English HL: Daily Engagement 5 / Assignments 80 / Final 15; one score only as a %
+    B('IB English HL', 'Assignments', 'Paper 1 practice', 16, 20),
+    B('IB English HL', 'Assignments', 'Annotations', '', '', { Pct: '90' }),
+    B('IB English HL', 'Assignments', 'Paper 2 practice', 'EX', 20),
+    B('IB English HL', 'Assignments', 'Semester 2 essay', '', 20, { Term: 'S2' }),
   ];
 
   const colsA = [

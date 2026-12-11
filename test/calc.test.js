@@ -32,40 +32,40 @@ test('score formats', () => {
 
 test('fraction score supplies its own possible points; % column is a fallback', () => {
   const out = C.compute({ grids: [{ id: 'g', columns: [], rows: [
-    { ClassName: 'IB English HL', Category: 'Essay', AssignmentName: 'E1', Score: '45/50' },
-    { ClassName: 'IB English HL', Category: 'Essay', AssignmentName: 'E2', Score: '', Percent: '80' },
+    { ClassName: 'Spanish 3', Category: 'Essay', AssignmentName: 'E1', Score: '45/50' },
+    { ClassName: 'Spanish 3', Category: 'Essay', AssignmentName: 'E2', Score: '', Percent: '80' },
   ] }] }, defaultSettings());
-  const e = cls(out, 'IB English HL');
+  const e = cls(out, 'Spanish 3');
   // 45/50 + 80/100 = 125/150
   near(e.exact, 125 / 150 * 100);
 });
 
 test('missing counts as 0; excused / blank are skipped', () => {
   const rows = [
-    ['IB English HL', 'Essay', 'A', 10, 10],
-    ['IB English HL', 'Essay', 'B', 'M', 10],
-    ['IB English HL', 'Essay', 'C', 'EX', 10],
-    ['IB English HL', 'Essay', 'D', '', 10],
-    ['IB English HL', 'Essay', 'E', '0*', 10],
+    ['Spanish 3', 'Essay', 'A', 10, 10],
+    ['Spanish 3', 'Essay', 'B', 'M', 10],
+    ['Spanish 3', 'Essay', 'C', 'EX', 10],
+    ['Spanish 3', 'Essay', 'D', '', 10],
+    ['Spanish 3', 'Essay', 'E', '0*', 10],
   ];
-  const on = cls(run(rows), 'IB English HL');
+  const on = cls(run(rows), 'Spanish 3');
   near(on.exact, 10 / 30 * 100);
   assert.match(notes(on), /2 missing assignment\(s\) counted as 0/);
   assert.match(notes(on), /2 ungraded \/ excused/);
 
-  const off = cls(run(rows, { ...defaultSettings(), missingAsZero: false }), 'IB English HL');
+  const off = cls(run(rows, { ...defaultSettings(), missingAsZero: false }), 'Spanish 3');
   near(off.exact, 100);
   assert.match(notes(off), /2 missing assignment\(s\) left out/);
 });
 
 test('assignment weight multiplies points; weight 0 skips', () => {
   const out = C.compute({ grids: [{ id: 'g', columns: [], rows: [
-    { ClassName: 'IB English HL', Category: 'Essay', AssignmentName: 'A', Score: 5, MaxPoints: 10, Weight: 2 },
-    { ClassName: 'IB English HL', Category: 'Essay', AssignmentName: 'B', Score: 10, MaxPoints: 10, Weight: 1 },
-    { ClassName: 'IB English HL', Category: 'Essay', AssignmentName: 'C', Score: 0, MaxPoints: 10, Weight: 0 },
+    { ClassName: 'Spanish 3', Category: 'Essay', AssignmentName: 'A', Score: 5, MaxPoints: 10, Weight: 2 },
+    { ClassName: 'Spanish 3', Category: 'Essay', AssignmentName: 'B', Score: 10, MaxPoints: 10, Weight: 1 },
+    { ClassName: 'Spanish 3', Category: 'Essay', AssignmentName: 'C', Score: 0, MaxPoints: 10, Weight: 0 },
   ] }] }, defaultSettings());
   // (10 + 10) / (20 + 10)
-  near(cls(out, 'IB English HL').exact, 20 / 30 * 100);
+  near(cls(out, 'Spanish 3').exact, 20 / 30 * 100);
 });
 
 // ---------------- weighting ----------------
@@ -201,9 +201,9 @@ test('maxGrade caps the class grade', () => {
 
 test('no syllabus weights falls back to total points', () => {
   const e = cls(run([
-    ['IB English HL', 'Essays', 'E1', 18, 20],
-    ['IB English HL', 'Classwork', 'C1', 2, 10],
-  ]), 'IB English HL');
+    ['Spanish 3', 'Essays', 'E1', 18, 20],
+    ['Spanish 3', 'Classwork', 'C1', 2, 10],
+  ], { ...defaultSettings(), rules: [...DEFAULT_RULES, { name: 'Spanish 3', match: 'Spanish' }] }), 'Spanish 3');
   assert.equal(e.mode, 'points');
   near(e.exact, 20 / 30 * 100);
   assert.match(notes(e), /No syllabus weights/);
@@ -300,8 +300,8 @@ test('detects fields from names, titles and values, and honors overrides', () =>
 
 test('term dropdown defaults to the latest term with graded work', () => {
   const rows = [
-    ['IB English HL', 'Essays', 'E1', 18, 20, { Term: 'S1', Due: '2026-10-01' }],
-    ['IB English HL', 'Essays', 'E2', '', 20, { Term: 'S2', Due: '2027-01-20' }],
+    ['Spanish 3', 'Essays', 'E1', 18, 20, { Term: 'S1', Due: '2026-10-01' }],
+    ['Spanish 3', 'Essays', 'E2', '', 20, { Term: 'S2', Due: '2027-01-20' }],
   ];
   let out = run(rows);
   assert.deepEqual(out.terms, ['S1', 'S2']);
@@ -309,11 +309,11 @@ test('term dropdown defaults to the latest term with graded work', () => {
   rows[1][3] = 10;
   out = run(rows);
   assert.equal(out.term, 'S2');
-  near(cls(out, 'IB English HL').exact, 50);
+  near(cls(out, 'Spanish 3').exact, 50);
   out = run(rows, defaultSettings(), 'S1');
-  near(cls(out, 'IB English HL').exact, 90);
+  near(cls(out, 'Spanish 3').exact, 90);
   out = run(rows, defaultSettings(), C.ALL_TERMS);
-  near(cls(out, 'IB English HL').exact, 70);
+  near(cls(out, 'Spanish 3').exact, 70);
 });
 
 test('rules validation', () => {
@@ -518,11 +518,11 @@ test('percent method averages assignment percentages within each category', () =
 
 test('percent method: total-points classes average every assignment; 0-point items are skipped', () => {
   const rows = [
-    ['IB English HL', 'Essays', 'E1', 18, 20],   // 90%
-    ['IB English HL', 'Essays', 'E2', 1, 2],     // 50%
-    ['IB English HL', 'Bonus', 'B', 3, 0],       // no %
+    ['Spanish 3', 'Essays', 'E1', 18, 20],   // 90%
+    ['Spanish 3', 'Essays', 'E2', 1, 2],     // 50%
+    ['Spanish 3', 'Bonus', 'B', 3, 0],       // no %
   ];
-  const e = cls(run(rows, { ...defaultSettings(), method: 'percent' }), 'IB English HL');
+  const e = cls(run(rows, { ...defaultSettings(), method: 'percent' }), 'Spanish 3');
   near(e.exact, 70);
   assert.match(notes(e), /averaging every assignment's %/);
   assert.match(notes(e), /1 assignment\(s\) worth 0 points/);
@@ -578,4 +578,35 @@ test('saved copies of older built-in rules switch to the current built-in rules'
   assert.equal(readStoredSettings({ rulesJson: JSON.stringify(DEFAULT_RULES) }).source, 'defaults');
   assert.ok(sameAsDefaults(sortKeys(DEFAULT_RULES)));
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'extension', 'defaults.js')));
+});
+
+// ---------------- every class name from the portal, with any period letter ----------------
+test('portal class names match the same rule whatever the period letter', () => {
+  const ruleFor = n => (C.matchClassRule(n, DEFAULT_RULES) || {}).name || null;
+  const expect = {
+    'Fund Art': 'Fundamentals of Art', 'IB Eng HL1': 'IB English HL', 'IB Env HL1': 'IB ESS',
+    'IBDTechSL1': 'IB Design Technology', 'AP Calc BC': 'AP Calculus BC', 'AP Phys 1': 'AP Physics 1', 'AP Stat': 'Statistics',
+    'RoboticsIS': null, 'Sci Olympi': null, 'Advisory11': null, 'College 11': null, // no syllabus: total points if graded
+  };
+  for (const [course, rule] of Object.entries(expect)) {
+    for (const period of ['A', 'C', 'D', 'X']) assert.equal(ruleFor(`${course} (${period}) 0213/02`), rule, `${course} (${period})`);
+  }
+  assert.equal(C.courseName('AP Calc BC (B) 0213/02'), 'AP Calc BC');
+  assert.equal(C.courseName('Sci Olympi (X) 1312/02'), 'Sci Olympi');
+  assert.equal(C.courseName('Calculus'), 'Calculus');
+  // a period letter never counts as part of the name
+  assert.equal(ruleFor('AP Phys 1 (C) 0343/01'), 'AP Physics 1');
+  assert.equal(C.matchClassRule('Lab (DT) 0100/01', [{ name: 'DT', match: 'DT' }]), null);
+});
+
+test('IB English HL uses its syllabus weights with the real categories', () => {
+  const e = cls(run([
+    ['IB Eng HL1 (D) 0115/02', 'Daily Engagement', '12/10 DE', 1, 1],
+    ['IB Eng HL1 (D) 0115/02', 'Assignments', 'Gwendolyn Brooks Homage', 46, 50],
+    ['IB Eng HL1 (D) 0115/02', 'Assignments', 'HL Reading Goal Check-In', 5, 5],
+  ]), 'IB Eng HL1 (D) 0115/02');
+  assert.equal(e.rule, 'IB English HL');
+  assert.equal(e.mode, 'weighted');
+  near(e.exact, (5 * 100 + 80 * (51 / 55 * 100)) / 85);
+  assert.match(notes(e), /No grades yet: Final \(15\)/);
 });

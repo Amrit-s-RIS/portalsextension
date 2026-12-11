@@ -297,7 +297,7 @@
       island.setAttribute('tabindex', '0');
       island.setAttribute('aria-expanded', 'false');
       island.setAttribute('aria-label', `Show grades. ${out.classes.map(c => `${c.label}: ${c.letter || 'none'}`).join('; ')}`);
-      island.title = out.classes.map(c => `${prettyLetter(c.letter)}  ${c.label}`).join('\n');
+      island.title = out.classes.map(c => `${prettyLetter(c.letter)}  ${C.courseName(c.label)}`).join('\n');
       island.replaceChildren(renderPill());
     } else {
       for (const a of ['role', 'tabindex', 'aria-expanded', 'aria-label', 'title']) island.removeAttribute(a);
@@ -393,7 +393,7 @@
         if (nowOpen) wrap.append(renderDetail(c, true));
       }) },
       ring(c),
-      h('span', { class: 'name', title: c.label }, h('b', {}, c.label), h('span', {}, subtitle(c))),
+      h('span', { class: 'name', title: c.label }, h('b', {}, C.courseName(c.label)), h('span', {}, subtitle(c))),
       h('span', { class: 'score' },
         h('b', { title: 'Rounded the QLS way (.5 rounds up)' }, isFinite(c.rounded) ? `${c.rounded}%` : '—'),
         h('span', { title: 'Exact' }, pct(c.exact))),
