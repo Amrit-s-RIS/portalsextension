@@ -23,7 +23,7 @@
     { name: 'IB Design Technology', match: 'Design|DT|DTech|Detech',
       weights: { 'Final': 15, '*': 85 } },
     { name: 'Fundamentals of Art', match: 'Art',
-      weights: { 'Final': 15, 'Engage|Daily': 5, 'Project': 80 },
+      weights: { 'Final': 15, 'Engage|Daily': 5, 'Project|Classwork': 80 }, // Classwork = the syllabus's projects
       maxGrade: 100 },
     { name: 'IB English HL', match: 'English' },
   ];

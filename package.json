@@ -4,6 +4,7 @@
   "description": "Chrome extension that calculates PlusPortals class grades from syllabus weights. No dependencies.",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
-    "icons": "node tools/make-icons.js"
+    "icons": "node tools/make-icons.js",
+    "fonts": "node tools/embed-fonts.js"
   }
 }

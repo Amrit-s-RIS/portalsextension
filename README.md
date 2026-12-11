@@ -12,11 +12,13 @@ After you edit any file, click the reload icon on the extension's card in `chrom
 
 ## The panel
 
-- **Summary rows**: exact weighted %, rounded % (QLS rounding: .5 rounds up) and letter grade. Click a class to see its categories, weights and notes.
-- **Term dropdown**: appears when a term, marking period or semester field has more than one value. By default it picks the latest term that has graded work, so semester 2 takes over in January once its first grades are in.
-- **Refresh** re-reads the grids. The panel also updates by itself when the grid data changes, for example when you switch marking periods.
-- **Rules** opens the options page. So does clicking the extension's toolbar icon.
-- **▾ / ▴** collapses the panel. It remembers this between visits.
+A black pill sits at the top center of PlusPortals, showing your letter grades colored by band: A green, B cyan, C yellow, D orange, F red. An orange dot means something needs checking.
+
+- **Click the pill** (or press Enter) to expand it into the full card. **Click anywhere outside** or press **Esc** to shrink it back. It remembers which state you left it in.
+- **Each class** shows a ring for the rounded %, the exact %, and how it was graded. Click a class to see its categories, weights and notes.
+- **Term control** (S1 / S2 / All): appears when a term, marking period or semester field has more than one value. By default it picks the latest term that has graded work, so semester 2 takes over in January once its first grades are in.
+- **Refresh** (circular arrow) re-reads the grids. The card also updates by itself when the grid data changes.
+- **Rules** (sliders icon) opens the options page. So does clicking the extension's toolbar icon.
 
 ## Edit the class rules
 
@@ -40,7 +42,7 @@ Open the options page (the **Rules** button or the toolbar icon). The rules are 
 - `exclude`: keywords (word-start match) for assignments to drop, matched against the assignment name or category.
 - `maxGrade`: a cap on the class %.
 
-The box is checked as you type, and **Save** stays disabled until the rules are valid. **Reset to syllabus defaults** puts back the 2026-27 rules (it isn't saved until you click Save). The options page also has the **Count Missing as 0** toggle.
+The box is checked as you type, and **Save** stays disabled until the rules are valid. Art's Classwork category counts as the syllabus's Project weight (`"Project|Classwork": 80`). **Reset to syllabus defaults** puts back the 2026-27 rules (it isn't saved until you click Save). The options page also has the **Count Missing as 0** toggle.
 
 ## Fix a wrong field guess
 
@@ -78,5 +80,6 @@ node test/serve.js
 - `npm test` runs the unit tests (`node:test`). One test runs the original console script on the same rows and checks that the totals match.
 - `node test/serve.js` serves the mock page at http://localhost:8642/test/mock.html. It uses fake jQuery/Kendo grids and a `chrome.storage` shim, so you can check the panel in a normal tab. `http://localhost:8642/extension/options.html` works the same way, and saving there updates the mock tab.
 - `npm run icons` regenerates the icons.
+- `npm run fonts` rebuilds `extension/fonts.js` from `extension/fonts/*.woff2`. The panel uses Bricolage Grotesque, Inter Tight and IBM Plex Mono (SIL Open Font License, see `extension/fonts/licenses`). They are embedded as data and registered with the FontFace API, so they load without any network request or extra permission.
 
 Files: `extension/calc.js` is the pure calculation module (no DOM or Chrome APIs). `page.js` runs in the page's main world and reads the Kendo grids. `content.js` renders the panel. `defaults.js` holds the syllabus rules.

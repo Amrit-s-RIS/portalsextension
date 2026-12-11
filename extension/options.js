@@ -5,9 +5,9 @@
   const $ = id => document.getElementById(id);
 
   const ROLE_HELP = {
-    cls: 'Class name', name: 'Assignment name', category: 'Category', score: 'Score (earned)',
-    max: 'Max / possible points', percent: '% column (fallback)', weight: 'Assignment weight',
-    catWeight: 'Category weight (shown only)', term: 'Term / marking period', date: 'Date (for “latest term”)',
+    cls: 'Class name', name: 'Assignment name', category: 'Category', score: 'Score earned',
+    max: 'Points possible', percent: '% column', weight: 'Assignment weight',
+    catWeight: 'Category weight', term: 'Term', date: 'Due date',
   };
 
   const fieldsBox = $('fields');
@@ -15,7 +15,9 @@
     const label = document.createElement('label');
     fieldsBox.append(label);
     const span = document.createElement('span');
-    span.textContent = `${ROLE_HELP[role] || role} — ${role}`;
+    const small = document.createElement('small');
+    small.textContent = role;
+    span.append(ROLE_HELP[role] || role, small);
     const input = document.createElement('input');
     input.id = `f_${role}`;
     input.placeholder = 'auto';

@@ -70,8 +70,8 @@
     B('IB Design Technology SL', 'Prototypes', 'Prototype 1', 15, 20, { Weight: 2 }),
     B('IB Design Technology SL', 'Classwork', 'Sketches', 'NG', 10),
     // Fundamentals of Art: extra credit, capped at 100
-    B('Fundamentals of Art', 'Class Projects', 'Still life', 105, 100),
-    B('Fundamentals of Art', 'Class Projects', 'Color wheel', 50, 50),
+    B('Fundamentals of Art', 'Classwork', 'Still life', 105, 100),
+    B('Fundamentals of Art', 'Classwork', 'Color wheel', 50, 50),
     B('Fundamentals of Art', 'Final Project', 'Portfolio', '', 100),
     B('Fundamentals of Art', 'Engagement', 'Sketchbook', 10, 10),
     // IB English HL: no syllabus -> total points; one score only as a %

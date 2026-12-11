@@ -231,7 +231,8 @@ test('category matching: IA vs Material, Final Exam vs Exam, Final Project vs Pr
   assert.equal(C.matchCategory('Unit Exam', ess).key, 'Test|Exam');
   const art = DEFAULT_RULES.find(r => r.name === 'Fundamentals of Art').weights;
   assert.equal(C.matchCategory('Final Project', art).key, 'Final');
-  assert.equal(C.matchCategory('Class Projects', art).key, 'Project');
+  assert.equal(C.matchCategory('Classwork', art).key, 'Project|Classwork'); // Art's projects live in Classwork
+  assert.equal(C.matchCategory('Class Projects', art).key, 'Project|Classwork');
   const calc = DEFAULT_RULES[0].weights;
   assert.equal(C.matchCategory('Tests', calc).key, 'Test');
   assert.equal(C.matchCategory('Daily Work', calc).key, 'Engage|Daily');

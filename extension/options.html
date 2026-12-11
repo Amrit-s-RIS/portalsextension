@@ -2,48 +2,79 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>PlusPortals Grade Calculator — Options</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grades — rules and settings</title>
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <main>
-    <h1>PlusPortals Grade Calculator</h1>
-    <p class="lead">Everything here is stored in Chrome sync storage. Grades are calculated in the page and never leave your browser.</p>
+  <header class="masthead">
+    <div class="wrap">
+      <span class="wordmark">Grades</span>
+      <span class="sub">Rules and settings for the PlusPortals panel</span>
+    </div>
+  </header>
 
-    <section>
-      <h2>Class rules</h2>
-      <p class="help">
-        One object per class. <code>match</code>: keywords (separated by <code>|</code>) that must appear as whole words in the PlusPortals class name.
-        <code>weights</code>: category keywords → weight; a keyword matches at the start of a word in the category name, the first matching key wins,
-        an exact name match beats keyword order, and <code>"*"</code> catches everything else. No <code>weights</code> = total points.
-        Optional: <code>"clobber": true</code> (final exam replaces the lowest test if higher), <code>"exclude": "AP Predict|AP Score"</code>,
-        <code>"maxGrade": 100</code>.
-      </p>
-      <textarea id="rules" spellcheck="false" rows="28"></textarea>
-      <div id="rulesStatus" class="status" role="status"></div>
-      <div class="row">
-        <button id="format" type="button">Format JSON</button>
-        <button id="reset" type="button">Reset to syllabus defaults</button>
+  <main class="wrap">
+    <section class="block">
+      <div class="aside">
+        <h2>Class rules</h2>
+        <p>One entry per class. Saved to Chrome sync, and the open PlusPortals tab updates as soon as you save.</p>
+        <dl class="keys">
+          <dt><code>match</code></dt>
+          <dd>Words from the class name, separated by <code>|</code>. Whole words only, so <code>Calc</code> won’t match “Calculus”.</dd>
+          <dt><code>weights</code></dt>
+          <dd>Category keyword → weight. Matches the start of a word in the category; first key wins; an exact name beats order; <code>*</code> takes the rest. Leave it out for total points.</dd>
+          <dt><code>clobber</code></dt>
+          <dd><code>true</code>: a higher final exam replaces the lowest test.</dd>
+          <dt><code>exclude</code></dt>
+          <dd>Assignments to drop, by name or category.</dd>
+          <dt><code>maxGrade</code></dt>
+          <dd>Cap on the class %.</dd>
+        </dl>
+      </div>
+      <div class="main">
+        <label class="sr-only" for="rules">Class rules (JSON)</label>
+        <textarea id="rules" spellcheck="false" rows="30" aria-describedby="rulesStatus"></textarea>
+        <p id="rulesStatus" class="status" role="status"></p>
+        <div class="row">
+          <button id="format" type="button" class="btn">Tidy JSON</button>
+          <button id="reset" type="button" class="btn">Reset to syllabus defaults</button>
+        </div>
       </div>
     </section>
 
-    <section>
-      <h2>Missing work</h2>
-      <label class="check"><input id="missingAsZero" type="checkbox"> Count Missing as 0 (“M”, “Missing”, “0*”, QLS zero policy)</label>
+    <section class="block">
+      <div class="aside">
+        <h2>Missing work</h2>
+        <p>“M”, “Missing” and “0*” under the QLS zero policy.</p>
+      </div>
+      <div class="main">
+        <label class="switch">
+          <input id="missingAsZero" type="checkbox">
+          <span class="track" aria-hidden="true"></span>
+          <span>Count missing work as 0</span>
+        </label>
+      </div>
     </section>
 
-    <section>
-      <h2>Field-name overrides</h2>
-      <p class="help">Leave blank to auto-detect. If the panel’s “Fields detected” table shows a wrong role, type the exact field name from its first column here.
-        An override that isn’t a field in a grid is ignored for that grid.</p>
-      <div id="fields" class="fields"></div>
+    <section class="block">
+      <div class="aside">
+        <h2>Field names</h2>
+        <p>Leave blank to auto-detect. If the panel’s <em>Fields detected</em> table puts a role on the wrong field, copy the right field name from its first column into that role here.</p>
+      </div>
+      <div class="main">
+        <div id="fields" class="fields"></div>
+      </div>
     </section>
-
-    <div class="actions">
-      <button id="save" type="button" class="primary">Save</button>
-      <span id="saveStatus" class="status" role="status"></span>
-    </div>
   </main>
+
+  <footer class="savebar">
+    <div class="wrap">
+      <span id="saveStatus" class="status" role="status"></span>
+      <button id="save" type="button" class="btn primary">Save</button>
+    </div>
+  </footer>
+
   <script src="storage-shim.js"></script>
   <script src="defaults.js"></script>
   <script src="calc.js"></script>

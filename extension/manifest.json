@@ -21,7 +21,7 @@
     },
     {
       "matches": ["*://plusportals.com/*", "*://*.plusportals.com/*"],
-      "js": ["calc.js", "defaults.js", "content.js"],
+      "js": ["fonts.js", "calc.js", "defaults.js", "content.js"],
       "run_at": "document_idle",
       "all_frames": true
     }
