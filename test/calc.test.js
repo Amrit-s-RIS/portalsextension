@@ -260,9 +260,21 @@ test('class matching: whole words, Stat vs Statistics', () => {
   assert.equal(C.matchClassRule('Spanish 3', DEFAULT_RULES), null);
 });
 
-test('a rule that matches no class is reported with the class names found', () => {
-  const out = run([['IB English HL', 'Essays', 'E1', 18, 20]]);
-  assert.ok(out.warnings.some(w => /Rule "AP Physics 1" .* didn't match any class\. Classes found: IB English HL\./.test(w)));
+test('unused rules are a quiet note; a class with no rule is a warning that lists the unused rules', () => {
+  const ok = run([['IB English HL', 'Essays', 'E1', 18, 20]]);
+  assert.deepEqual(ok.warnings, []);
+  assert.ok(ok.unusedRules.includes('AP Physics 1'));
+
+  const miss = run([['IB English HL', 'Essays', 'E1', 18, 20], ['AP Physics Mech', 'Tests', 'T1', 9, 10], ['Spanish 3', 'Quizzes', 'Q', 1, 1]]);
+  assert.equal(miss.warnings.length, 1);
+  assert.match(miss.warnings[0], /^No rule matched Spanish 3, so it uses total points..*Rules not used here: AP Calculus BC \(Calc\|Calculus\)/);
+});
+
+test('a rule whose class was taken by an earlier rule is called out', () => {
+  const rules = [{ name: 'Any Physics', match: 'Phys' }, { name: 'Physics C', match: 'PhysCMe' }];
+  const out = C.compute(grid([['AP PhysCMe (E) 0397/01', 'Tests', 'T1', 9, 10]]), { rules });
+  assert.equal(out.classes[0].rule, 'Any Physics');
+  assert.match(out.warnings[0], /Rule "Physics C" matches AP PhysCMe \(E\) 0397\/01, but an earlier rule \(Any Physics\) took it\./);
 });
 
 test('exclude uses word-start matching', () => {
@@ -376,8 +388,8 @@ test('real PlusPortals grid: detection, class rules and category weights', () =>
   assert.deepEqual(out.grids[0].F, { max: 'PossiblePoints', score: 'Score', category: 'Category', term: 'MpShortName',
     date: 'ActivityDate', cls: 'SectionName', name: 'Description' });
   assert.deepEqual(out.terms, ['Sem']);
-  // the only unmatched rules are for classes not in this schedule
-  assert.deepEqual(out.warnings.map(w => w.match(/^Rule "([^"]+)"/)[1]), ['AP Physics C: E&M', 'AP Chemistry', 'English 3 Honors']);
+  assert.deepEqual(out.warnings, []); // every class has a rule; rules for other schedules are just listed
+  assert.deepEqual(out.unusedRules, ['AP Physics C: E&M', 'AP Chemistry', 'English 3 Honors']);
   const rule = Object.fromEntries(out.classes.map(c => [c.label, c.rule]));
   assert.deepEqual(rule, {
     'Fund Art (A) 0519/03': 'Fundamentals of Art', 'IB Eng HL1 (D) 0115/02': 'IB English HL', 'IB Env HL1 (H) 0330/02': 'IB ESS',
@@ -469,4 +481,101 @@ test('AP Chemistry semester 2 (no final) matches the syllabus percentages', () =
   assert.equal(Math.round(share('Engage|Daily') * 10) / 10, 5.9);
   assert.equal(Math.round(share('Test|Quiz|Exam') * 10) / 10, 64.7);
   assert.equal(Math.round(share('Lab|Project') * 10) / 10, 23.5);
+});
+
+// ---------------- squeezed PlusPortals class names (from a second student's schedule) ----------------
+test('squeezed class names: case and digit changes count as word breaks', () => {
+  const ruleFor = n => (C.matchClassRule(n, DEFAULT_RULES) || {}).name;
+  assert.deepEqual(['AP Stat (C) 0214/01', 'IBDTechHL1 (F) 0359/01', 'AP Calc BC (D) 0213/01', 'Fund Art (A) 0519/03',
+    'AP PhysCMe (E) 0397/01', 'Eng 3H (B) 0178/02', 'AP Chem (G) 0310/01'].map(ruleFor),
+  ['Statistics', 'IB Design Technology', 'AP Calculus BC', 'Fundamentals of Art', 'AP Physics C: E&M', 'English 3 Honors', 'AP Chemistry']);
+  assert.equal(ruleFor('IBDTechSL1 (F) 0357/01'), 'IB Design Technology');
+  // still whole words: no break inside a run of lowercase letters or capitals
+  assert.equal(C.wholeWordMatch('AP Calculus BC', 'Calc'), false);
+  assert.equal(C.wholeWordMatch('Artificial Intelligence', 'Art'), false);
+  assert.equal(C.wholeWordMatch('IBDTechHL1', 'DTech'), false);
+  assert.equal(C.wholeWordMatch('AP PhysCMe', 'PhysC'), false);
+  assert.equal(C.wholeWordMatch('AP PhysCMe', 'Phys'), true);
+  assert.equal(C.wholeWordMatch('Eng 3H', 'Eng 3'), true);
+  assert.equal(C.wholeWordMatch('IB Eng HL1', 'Eng 3'), false);
+});
+
+// ---------------- average-of-percentages method ----------------
+test('percent method averages assignment percentages within each category', () => {
+  const rows = [
+    ['AP Calculus BC', 'Tests', 'T1', 90, 100],   // 90%
+    ['AP Calculus BC', 'Tests', 'T2', 5, 10],     // 50%
+    ['AP Calculus BC', 'Quizzes', 'Q1', 8, 10],   // 80%
+  ];
+  const pts = cls(run(rows), 'AP Calculus BC');
+  near(pts.rows.find(r => r.key === 'Test').pct, 95 / 110 * 100);        // total points
+  const avg = cls(run(rows, { ...defaultSettings(), method: 'percent' }), 'AP Calculus BC');
+  assert.equal(avg.method, 'percent');
+  near(avg.rows.find(r => r.key === 'Test').pct, 70);                    // (90 + 50) / 2
+  near(avg.exact, (50 * 70 + 30 * 80) / 80);
+  assert.match(notes(avg), /average of each assignment's %/);
+});
+
+test('percent method: total-points classes average every assignment; 0-point items are skipped', () => {
+  const rows = [
+    ['IB English HL', 'Essays', 'E1', 18, 20],   // 90%
+    ['IB English HL', 'Essays', 'E2', 1, 2],     // 50%
+    ['IB English HL', 'Bonus', 'B', 3, 0],       // no %
+  ];
+  const e = cls(run(rows, { ...defaultSettings(), method: 'percent' }), 'IB English HL');
+  near(e.exact, 70);
+  assert.match(notes(e), /averaging every assignment's %/);
+  assert.match(notes(e), /1 assignment\(s\) worth 0 points/);
+});
+
+test('a rule can set its own method; the clobber uses that method for the final', () => {
+  const rules = DEFAULT_RULES.map(r => (r.name === 'AP Calculus BC' ? { ...r, method: 'percent' } : r));
+  const out = run([
+    ['AP Calculus BC', 'Tests', 'T1', 60, 100],      // 60%
+    ['AP Calculus BC', 'Final Exam', 'F1', 45, 50],  // 90%
+    ['AP Calculus BC', 'Final Exam', 'F2', 5, 10],   // 50%  -> final avg 70% (points would be 83.3%)
+    ['AP Statistics', 'Tests', 'T1', 9, 10],
+    ['AP Statistics', 'Tests', 'T2', 50, 100],
+  ], { ...defaultSettings(), rules });
+  const calc = cls(out, 'AP Calculus BC');
+  assert.equal(calc.method, 'percent');
+  assert.match(notes(calc), /final exam 70% replaced lowest test "T1"/);
+  assert.match(notes(calc), /set in this class's rule/);
+  const stat = cls(out, 'AP Statistics');
+  assert.equal(stat.method, 'points');
+  near(stat.rows.find(r => r.key === 'Test').pct, 59 / 110 * 100);
+  assert.equal(C.validateRules([{ name: 'X', match: 'X', method: 'average' }]).length, 1);
+});
+
+// ---------------- saved rules that are just an older built-in copy ----------------
+test('saved copies of older built-in rules switch to the current built-in rules', () => {
+  const { readStoredSettings, sameAsDefaults } = require('../extension/defaults.js');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  // the first version's built-in rules, saved the old way (keys sorted, as chrome.storage returns them)
+  const sortKeys = v => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object'
+    ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])])) : v);
+  const v1 = [{ name: 'AP Calculus BC', match: 'Calc|Calculus', weights: { Final: 15, 'Engage|Daily': 5, Quiz: 30, Test: 50 }, clobber: true },
+    { name: 'Statistics', match: 'Stat|Stats|Statistics', weights: { Final: 15, 'Engage|Daily': 5, Quiz: 30, Test: 50 } },
+    { name: 'AP Physics 1', match: 'Physics', weights: { Final: 15, 'Engage|Daily': 5, Lab: 30, 'Homework|HW': 5, Test: 45 }, exclude: 'AP Predict|Predicted|AP Score' },
+    { name: 'IB ESS', match: 'ESS|Environmental', weights: { Final: 15, 'Engage|Daily': 5, 'Lab|IA|Internal': 30, 'Test|Exam': 40, 'Assignment|Homework|HW': 15 } },
+    { name: 'IB Design Technology', match: 'Design|DT|DTech|Detech', weights: { Final: 15, '*': 85 } },
+    { name: 'Fundamentals of Art', match: 'Art', weights: { Final: 15, 'Engage|Daily': 5, Project: 80 }, maxGrade: 100 },
+    { name: 'IB English HL', match: 'English' }];
+  const old = readStoredSettings({ rules: sortKeys(v1), missingAsZero: true });
+  assert.equal(old.source, 'upgraded');
+  assert.deepEqual(old.rules, DEFAULT_RULES);
+  assert.equal(old.orderLost, false);
+
+  const edited = JSON.parse(JSON.stringify(DEFAULT_RULES));
+  edited[0].weights.Test = 49;
+  const mine = readStoredSettings({ rulesJson: JSON.stringify(edited) });
+  assert.equal(mine.source, 'saved');
+  assert.equal(mine.rules[0].weights.Test, 49);
+
+  assert.equal(readStoredSettings({ useDefaults: true, method: 'percent' }).source, 'defaults');
+  assert.equal(readStoredSettings({ useDefaults: true, method: 'percent' }).method, 'percent');
+  assert.equal(readStoredSettings({ rulesJson: JSON.stringify(DEFAULT_RULES) }).source, 'defaults');
+  assert.ok(sameAsDefaults(sortKeys(DEFAULT_RULES)));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'extension', 'defaults.js')));
 });

@@ -109,14 +109,32 @@
   }));
 
   // ---------- keyword matching ----------
-  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const splitKw = s => String(s == null ? '' : s).split('|').map(x => x.trim()).filter(Boolean);
-  const kwRe = (kw, whole) => new RegExp('(?<![A-Za-z0-9])' + escRe(kw).replace(/\s+/g, '\\s+') +
-    (whole ? '(?![A-Za-z0-9])' : ''), 'i');
+  // Is there a word break between s[i-1] and s[i]? Besides spaces and punctuation, PlusPortals squeezes
+  // class names together, so a lowercase→uppercase change ("PhysCMe" = Phys|CMe, "IBDTechHL1" = IBDTech|HL1)
+  // and a letter↔digit change ("Eng 3H" = 3|H) also count. Case never matters for the keyword itself.
+  const isAlnum = c => /[A-Za-z0-9]/.test(c);
+  const isBreak = (s, i) => {
+    if (i <= 0 || i >= s.length) return true;
+    const a = s[i - 1], b = s[i];
+    if (!isAlnum(a) || !isAlnum(b)) return true;
+    if (/[a-z]/.test(a) && /[A-Z]/.test(b)) return true;
+    return /[0-9]/.test(a) !== /[0-9]/.test(b);
+  };
+  const hasKw = (text, kw, whole) => {
+    const s = String(text == null ? '' : text).replace(/\s+/g, ' ');
+    const k = String(kw).trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!k || k === '*') return false;
+    const lower = s.toLowerCase();
+    for (let i = lower.indexOf(k); i !== -1; i = lower.indexOf(k, i + 1)) {
+      if (isBreak(s, i) && (!whole || isBreak(s, i + k.length))) return true;
+    }
+    return false;
+  };
   // Any keyword starting a word in text ("Test" matches "Tests", "IA" doesn't match "Material").
-  const wordStartMatch = (text, kws) => splitKw(kws).some(k => k !== '*' && kwRe(k, false).test(String(text || '')));
+  const wordStartMatch = (text, kws) => splitKw(kws).some(k => hasKw(text, k, false));
   // Any keyword as a whole word in text ("Calc" doesn't match "Calculus").
-  const wholeWordMatch = (text, kws) => splitKw(kws).some(k => k !== '*' && kwRe(k, true).test(String(text || '')));
+  const wholeWordMatch = (text, kws) => splitKw(kws).some(k => hasKw(text, k, true));
 
   const matchClassRule = (className, rules) =>
     (rules || []).find(r => r && r.match && wholeWordMatch(className, r.match)) || null;
@@ -183,6 +201,7 @@
       if (wt === 0) { rec.skip = 'weight0'; return rec; }
       rec.earned = earned * wt;
       rec.possible = possible * wt;
+      rec.wt = wt;
       rec.counted = true;
       return rec;
     });
@@ -192,7 +211,19 @@
   const pctStr = x => (isFinite(x) ? `${round2(x)}%` : '—');
   const sum = (arr, f) => arr.reduce((t, a) => t + f(a), 0);
 
-  const applyClobber = (counted, keyOf, weights, clobber, notes) => {
+  // % of a set of assignments. points: total earned / total possible. percent: the average of each
+  // assignment's own % (weighted by its assignment weight); assignments worth 0 points have no % and are skipped.
+  const pctOf = (as, method) => {
+    if (method === 'percent') {
+      const withPts = as.filter(a => a.possible > 0);
+      const W = sum(withPts, a => (isFinite(a.wt) ? a.wt : 1));
+      return W > 0 ? sum(withPts, a => (isFinite(a.wt) ? a.wt : 1) * (a.earned / a.possible) * 100) / W : NaN;
+    }
+    const P = sum(as, a => a.possible);
+    return P > 0 ? (sum(as, a => a.earned) / P) * 100 : NaN;
+  };
+
+  const applyClobber = (counted, keyOf, weights, clobber, notes, method) => {
     const cfg = clobber === true ? { final: 'Final', target: 'Test' }
       : { final: clobber.final || 'Final', target: clobber.target || 'Test' };
     const keys = Object.keys(weights);
@@ -209,7 +240,7 @@
       notes.push({ level: 'info', text: 'Clobber: no final exam grade yet, so no test is replaced.' });
       return;
     }
-    const finalPct = sum(finals, a => a.earned) / fP;
+    const finalPct = pctOf(finals, method) / 100;
     const tests = counted.filter(a => inKey(a, testKey) && a.possible > 0);
     if (!tests.length) {
       notes.push({ level: 'info', text: 'Clobber: no graded tests to replace.' });
@@ -235,6 +266,8 @@
     const notes = [];
     const weights = rule && rule.weights && typeof rule.weights === 'object' && Object.keys(rule.weights).length
       ? rule.weights : null;
+    const method = rule && (rule.method === 'percent' || rule.method === 'points') ? rule.method
+      : opts.method === 'percent' ? 'percent' : 'points';
 
     // Exclusions (name or category, word-start match)
     const excluded = [];
@@ -266,7 +299,14 @@
     for (const a of pool) if (!raw.has(a.category)) raw.set(a.category, { category: a.category, catWeight: NaN });
     for (const a of pool) if (isFinite(a.catWeight) && !isFinite(raw.get(a.category).catWeight)) raw.get(a.category).catWeight = a.catWeight;
 
-    const result = { label, rule: rule ? rule.name : null, mode: weights ? 'weighted' : 'points',
+    if (method === 'percent') {
+      notes.push({ level: 'info', text: `${weights ? 'Category' : 'Class'} % = the average of each assignment's %, not total points` +
+        `${rule && rule.method === 'percent' ? ' (set in this class\'s rule)' : ''}.` });
+      const zero = counted.filter(a => !(a.possible > 0)).length;
+      if (zero) notes.push({ level: 'info', text: `${zero} assignment(s) worth 0 points have no % to average, so they're left out.` });
+    }
+
+    const result = { label, rule: rule ? rule.name : null, mode: weights ? 'weighted' : 'points', method,
       rows: [], notes, exact: NaN, rounded: NaN, letter: '', graded: counted.length, total: recs.length };
 
     if (weights) {
@@ -275,19 +315,19 @@
         const m = matchCategory(c, weights);
         if (m) keyOf.set(c, m); else unmatched.push(c);
       }
-      if (rule.clobber) applyClobber(counted, keyOf, weights, rule.clobber, notes);
+      if (rule.clobber) applyClobber(counted, keyOf, weights, rule.clobber, notes, method);
 
       const groups = Object.keys(weights).map(key => ({ key, weight: num(weights[key]),
         members: [...keyOf].filter(([, m]) => m.key === key).map(([c, m]) => ({ category: c, how: m.how })),
-        n: 0, earned: 0, possible: 0, pct: NaN }));
+        n: 0, earned: 0, possible: 0, pct: NaN, as: [] }));
       const byKey = Object.fromEntries(groups.map(g => [g.key, g]));
       for (const a of counted) {
         const m = keyOf.get(a.category);
         if (!m) continue;
         const g = byKey[m.key];
-        g.n++; g.earned += a.earned; g.possible += a.possible;
+        g.n++; g.earned += a.earned; g.possible += a.possible; g.as.push(a);
       }
-      for (const g of groups) g.pct = g.possible > 0 ? (g.earned / g.possible) * 100 : NaN;
+      for (const g of groups) g.pct = pctOf(g.as, method);
       const present = groups.filter(g => isFinite(g.pct) && isFinite(g.weight));
       const empty = groups.filter(g => !isFinite(g.pct));
       const wAll = sum(groups, g => (isFinite(g.weight) ? g.weight : 0));
@@ -314,19 +354,19 @@
         const as = counted.filter(a => a.category === c);
         const E = sum(as, a => a.earned), P = sum(as, a => a.possible);
         result.rows.push({ key: c, unmatched: true, weight: NaN, share: NaN, members: [{ category: c, how: 'none' }],
-          n: as.length, earned: E, possible: P, pct: P > 0 ? (E / P) * 100 : NaN });
+          n: as.length, earned: E, possible: P, pct: pctOf(as, method) });
       }
     } else {
-      notes.unshift({ level: 'info', text: rule ? 'No syllabus weights: using total points.'
-        : 'No class rule matched this name: using total points.' });
+      const how = method === 'percent' ? 'averaging every assignment\'s %' : 'using total points';
+      notes.unshift({ level: 'info', text: rule ? `No syllabus weights: ${how}.`
+        : `No class rule matched this name: ${how}.` });
       for (const c of raw.keys()) {
         const as = counted.filter(a => a.category === c);
         const E = sum(as, a => a.earned), P = sum(as, a => a.possible);
         result.rows.push({ key: c, weight: NaN, share: NaN, members: [{ category: c, how: 'points' }],
-          n: as.length, earned: E, possible: P, pct: P > 0 ? (E / P) * 100 : NaN });
+          n: as.length, earned: E, possible: P, pct: pctOf(as, method) });
       }
-      const E = sum(counted, a => a.earned), P = sum(counted, a => a.possible);
-      result.exact = P > 0 ? (E / P) * 100 : NaN;
+      result.exact = pctOf(counted, method);
       const cw = [...raw.values()].filter(c => isFinite(c.catWeight));
       if (cw.length) {
         notes.push({ level: 'info', text: `PlusPortals lists category weights (${cw.map(c => `${c.category} ${c.catWeight}`).join(', ')}), ` +
@@ -369,6 +409,7 @@
     rules: Array.isArray(s && s.rules) ? s.rules : [],
     missingAsZero: !(s && s.missingAsZero === false),
     fields: (s && s.fields && typeof s.fields === 'object') ? s.fields : {},
+    method: s && s.method === 'percent' ? 'percent' : 'points',
   });
 
   // payload: { grids: [{ id, rows, columns: [{field, title}], heading }] }
@@ -428,24 +469,29 @@
       return res;
     });
 
-    if (classNames.length) {
-      for (const r of settings.rules) {
-        if (!r || !r.match) continue;
-        if (!classNames.some(c => ruleFor[c] === r)) {
-          const shadowed = classNames.filter(c => wholeWordMatch(c, r.match));
-          warnings.push(`Rule "${r.name}" (match: ${r.match}) didn't match any class` +
-            (shadowed.length ? ` (it matches ${shadowed.join(', ')}, but an earlier rule took ${shadowed.length > 1 ? 'them' : 'it'})` : '') +
-            `. Classes found: ${classNames.join(', ')}.`);
-        }
+    // Rules for classes you don't take are normal (the defaults cover several schedules), so an unused
+    // rule is only a warning when some class here has no rule at all, or when an earlier rule took its class.
+    const unused = settings.rules.filter(r => r && r.match && !classNames.some(c => ruleFor[c] === r));
+    const noRule = classNames.filter(c => !ruleFor[c]);
+    if (noRule.length) {
+      warnings.push(`No rule matched ${noRule.join(', ')}, so ${noRule.length > 1 ? 'they use' : 'it uses'} total points. ` +
+        'If a rule is meant for it, add a word from its PlusPortals name to that rule\'s "match" on the Rules page.' +
+        (unused.length ? ` Rules not used here: ${unused.map(r => `${r.name} (${r.match})`).join(', ')}.` : ''));
+    }
+    for (const r of unused) {
+      const taken = classNames.filter(c => wholeWordMatch(c, r.match));
+      if (taken.length) {
+        warnings.push(`Rule "${r.name}" matches ${taken.join(', ')}, but an earlier rule (${[...new Set(taken.map(c => ruleFor[c].name))].join(', ')}) ` +
+          `took ${taken.length > 1 ? 'them' : 'it'}. Move "${r.name}" up on the Rules page if it's the right one.`);
       }
     }
 
-    return { grids: gridInfo, classes, warnings, terms, term, defaultTerm,
+    return { grids: gridInfo, classes, warnings, unusedRules: unused.map(r => r.name), terms, term, defaultTerm,
       rowCount: grids.reduce((t, g) => t + ((g.rows && g.rows.length) || 0), 0) };
   };
 
   // ---------- rules validation (options page) ----------
-  const RULE_KEYS = ['name', 'match', 'weights', 'clobber', 'exclude', 'maxGrade'];
+  const RULE_KEYS = ['name', 'match', 'weights', 'clobber', 'exclude', 'maxGrade', 'method'];
   const validateRules = rules => {
     const errors = [];
     if (!Array.isArray(rules)) return ['The rules must be a JSON array: [ { "name": ..., "match": ... }, ... ]'];
@@ -465,6 +511,7 @@
         !(r.clobber && typeof r.clobber === 'object' && !Array.isArray(r.clobber))) errors.push(`${at}: "clobber" must be true/false.`);
       if (r.exclude !== undefined && typeof r.exclude !== 'string') errors.push(`${at}: "exclude" must be a string like "AP Predict|AP Score".`);
       if (r.maxGrade !== undefined && (typeof r.maxGrade !== 'number' || !isFinite(r.maxGrade))) errors.push(`${at}: "maxGrade" must be a number.`);
+      if (r.method !== undefined && r.method !== 'points' && r.method !== 'percent') errors.push(`${at}: "method" must be "points" or "percent".`);
       for (const k of Object.keys(r)) if (!RULE_KEYS.includes(k)) errors.push(`${at}: unknown key "${k}" (allowed: ${RULE_KEYS.join(', ')}).`);
     });
     return errors;

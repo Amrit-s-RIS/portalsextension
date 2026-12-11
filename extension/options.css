@@ -73,6 +73,17 @@ textarea.bad { border-color: rgba(255, 69, 58, .65); }
 .switch input:checked + .track::after { transform: translateX(20px); }
 .switch input:focus-visible + .track { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
+.choice { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; }
+.choice label { display: flex; gap: 14px; align-items: flex-start; padding: 12px 6px; border-radius: 12px; cursor: pointer; }
+.choice label + label { border-top: 1px solid var(--sep); }
+.choice label:hover { background: rgba(255, 255, 255, .03); }
+.choice input { appearance: none; flex: none; width: 22px; height: 22px; margin: 1px 0 0; border-radius: 50%; border: 2px solid #48484a; display: grid; place-items: center; }
+.choice input:checked { border-color: var(--cyan); }
+.choice input:checked::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); }
+.choice input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.choice b { display: block; font-weight: 600; }
+.choice small { display: block; color: var(--label-2); font-size: 13px; }
+
 .main .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
 .fields label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 12px;
   padding: 9px 2px; border-bottom: 1px solid var(--sep); font-size: 14px; }

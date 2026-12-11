@@ -59,6 +59,20 @@
 
     <section class="block">
       <div class="aside">
+        <h2>Category %</h2>
+        <p>How each category’s % is figured before the weights are applied. A rule can override this for one class with <code>"method": "points"</code> or <code>"method": "percent"</code>.</p>
+      </div>
+      <div class="main">
+        <fieldset class="choice">
+          <legend class="sr-only">Category % method</legend>
+          <label><input type="radio" name="method" value="points"> <span><b>Total points</b><small>Points earned ÷ points possible. A 100-point test counts 10× a 10-point quiz.</small></span></label>
+          <label><input type="radio" name="method" value="percent"> <span><b>Average of assignment %</b><small>Each assignment’s % counts equally, whatever it’s worth.</small></span></label>
+        </fieldset>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="aside">
         <h2>Field names</h2>
         <p>Leave blank to auto-detect. If the panel’s <em>Fields detected</em> table puts a role on the wrong field, copy the right field name from its first column into that role here.</p>
       </div>

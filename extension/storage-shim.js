@@ -31,6 +31,7 @@
     storage: { sync: area('sync'), local: area('local'), onChanged: { addListener: fn => listeners.push(fn) } },
     runtime: {
       lastError: undefined,
+      getManifest: () => ({ version: 'dev' }),
       sendMessage(msg) {
         if (msg && msg.type === 'openOptions') {
           const here = location.pathname.includes('/test/') ? '../extension/options.html' : 'options.html';

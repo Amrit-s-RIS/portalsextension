@@ -44,6 +44,17 @@ Open the options page (the **Rules** button or the toolbar icon). The rules are 
 
 The box is checked as you type, and **Save** stays disabled until the rules are valid. Art's Classwork category counts as the syllabus's Project weight (`"Project|Classwork": 80`). **Reset to syllabus defaults** puts back the 2026-27 rules (it isn't saved until you click Save). The options page also has the **Count Missing as 0** toggle.
 
+## If someone's grades look wrong
+
+1. **Make sure they have the latest copy.** The panel footer shows the version (for example `v1.1.0`). Anyone with an older copy should download the folder again, then click the reload arrow on the extension's card in `chrome://extensions`.
+2. **Check which rules they're using.** The footer says either "built-in rules" or "your edited rules".
+   - Built-in rules update automatically with the extension.
+   - Saved rules that are just an untouched older copy of the built-in ones switch to the current built-in rules on their own.
+   - Rules someone actually edited are kept. To go back to the built-in rules, open Rules, click **Reset to syllabus defaults**, then **Save**.
+3. **Look for orange warnings.** "No rule matched …" means a class's PlusPortals name isn't in any rule's `match` keywords, so that class is using total points. Add a word from the class name to the right rule. Names like "AP PhysCMe" or "Eng 3H" already split at case and digit changes.
+4. **Try the other calculation method.** The footer switch changes how each category's % is figured: **Total points** (earned ÷ possible) or **Average of %** (each assignment counts equally). Some teachers' gradebooks work one way and some the other. A rule can set `"method": "percent"` or `"method": "points"` for just one class.
+5. **Send a report.** Click **Copy report** at the bottom of the panel and paste it to whoever maintains the extension. It lists the version, the detected fields, and each class's rule, categories, weights and notes. It doesn't include the raw assignment list, though notes can name a few assignments (excluded ones, or a clobbered test).
+
 ## Fix a wrong field guess
 
 The extension guesses which field in the grid rows is the class, assignment name, category, score, and so on, using the same method as the console script (field names, column titles and values).

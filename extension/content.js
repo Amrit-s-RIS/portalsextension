@@ -11,6 +11,7 @@
   const C = globalThis.PPCalc;
   const D = globalThis.PPDefaults;
   const store = chrome.storage;
+  const VERSION = (() => { try { return chrome.runtime.getManifest().version; } catch (e) { return '?'; } })();
   const reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let payload = null;
@@ -216,6 +217,14 @@
     td.role { white-space: nowrap; overflow-wrap: normal; color: var(--b); font-weight: 600; }
     td.role i { font-style: normal; color: var(--warn); font-weight: 500; }
     .foot { margin: 12px 6px 0; font-size: 11px; color: var(--label-3); }
+    .foot .unused { display: block; margin-top: 3px; }
+    .foot .method { display: flex; align-items: center; gap: 2px; margin-top: 10px; padding: 2px; border-radius: 10px; background: var(--raised); width: max-content; }
+    .foot .method > span { padding: 0 8px 0 10px; color: var(--label-2); font-size: 11.5px; }
+    .foot .method button { padding: 5px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; color: var(--label-2); }
+    .foot .method button[aria-pressed="true"] { background: #636366; color: var(--label); }
+    .foot .copy { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 14px; background: var(--raised); color: var(--b);
+      font-size: 12px; font-weight: 600; transition: background .15s ease; }
+    .foot .copy:hover { background: var(--raised-2); }
     .empty { padding: 18px 12px; color: var(--label-2); text-align: center; }
 
     @media (max-width: 560px) {
@@ -358,7 +367,15 @@
                 ? [r.replace(' (override)', ''), ' ', h('i', {}, 'override')] : r])))))))));
     }
     scroll.append(h('p', { class: 'foot' },
-      `${out.rowCount} rows in ${out.grids.length} grid${out.grids.length === 1 ? '' : 's'} · missing work ${settings.missingAsZero ? 'counts as 0' : 'left out'}`));
+      h('span', { class: 'meta-line' },
+        `v${VERSION} · ${settings.source === 'saved' ? 'your edited rules' : 'built-in rules'} · ${out.rowCount} rows · missing work ${settings.missingAsZero ? 'counts as 0' : 'left out'}`),
+      h('span', { class: 'method', role: 'group', 'aria-label': 'Category % method' },
+        h('span', {}, 'Category %'),
+        [['points', 'Total points'], ['percent', 'Average of %']].map(([m, label]) => h('button', { type: 'button',
+          'aria-pressed': String(settings.method === m), onclick: () => setMethod(m) }, label))),
+      h('button', { type: 'button', class: 'copy', title: 'Copy what the panel calculated, to send to whoever maintains the extension',
+        onclick: e => copyReport(e.currentTarget) }, 'Copy report'),
+      out.unusedRules && out.unusedRules.length ? h('span', { class: 'unused' }, `Rules not used here: ${out.unusedRules.join(', ')}`) : null));
 
     return h('div', { class: `view${enter ? ' enter' : ''}` }, top, scroll);
   };
@@ -406,6 +423,47 @@
     });
     return h('div', { class: `detail${enter ? ' enter' : ''}` }, cats,
       c.notes.length ? h('ul', { class: 'notes' }, c.notes.map(n => h('li', { class: n.level === 'warn' ? 'warn' : null }, n.text))) : null);
+  };
+
+  // ---------- debug report (plain text: what the panel calculated, no raw rows) ----------
+  const report = () => {
+    const L = [];
+    const src = { saved: 'your edited rules', upgraded: 'built-in rules (older saved copy replaced)', defaults: 'built-in rules' }[settings.source] || settings.source;
+    L.push(`PlusPortals Grade Calculator v${VERSION} · ${src} · missing work ${settings.missingAsZero ? 'counts as 0' : 'left out'} · category % by ${settings.method === 'percent' ? 'average of assignment %' : 'total points'}`);
+    for (const a of alertList()) L.push(`! ${a}`);
+    for (const g of out.grids) {
+      L.push(`Grid ${g.id}: ${g.rowCount} rows · class name from ${g.classSource || '?'}`);
+      L.push(`  fields: ${Object.entries(g.F).map(([role, f]) => `${role} ${f}`).join(', ')}`);
+    }
+    L.push(`Term: ${out.term || 'none'}${out.terms.length ? ` (found: ${out.terms.join(', ')})` : ''}`);
+    for (const c of out.classes) {
+      L.push('', `${c.label} -> ${c.rule || 'NO RULE'} (${c.mode === 'points' ? 'total points' : 'weighted'}): ${pct(c.exact)} -> ${isFinite(c.rounded) ? c.rounded + '%' : '-'} ${c.letter || ''}`);
+      for (const r of c.rows) {
+        L.push(`  ${r.key}${r.unmatched ? ' [NO WEIGHT]' : ''} <- ${r.members.map(m => m.category).join(', ') || '-'}: ` +
+          `${r.n} graded, ${fmt(r.earned)}/${fmt(r.possible)} = ${pct(r.pct)}${isFinite(r.weight) ? `, weight ${fmt(r.weight)}` : ''}`);
+      }
+      for (const n of c.notes) L.push(`  - ${n.text}`);
+    }
+    if (out.unusedRules && out.unusedRules.length) L.push('', `Rules not used: ${out.unusedRules.join(', ')}`);
+    return L.join('\n');
+  };
+  // Panel toggle: saves the method to the same settings the Rules page uses (merging, so nothing else changes)
+  const setMethod = m => store.sync.get('settings', r => {
+    const cur = (r && r.settings) || { useDefaults: true };
+    store.sync.set({ settings: { ...cur, method: m } });
+  });
+
+  const copyReport = async btn => {
+    const text = report();
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const ta = h('textarea', { style: 'position:fixed;left:-9999px' }, text);
+      root.append(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      ta.remove();
+    }
+    btn.textContent = ok ? 'Copied' : "Couldn't copy";
+    setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy report'; }, 1600);
   };
 
   // ---------- actions ----------

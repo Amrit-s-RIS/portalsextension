@@ -46,6 +46,7 @@
   const show = s => {
     $('rules').value = JSON.stringify(s.rules, null, 2);
     $('missingAsZero').checked = s.missingAsZero !== false;
+    for (const r of document.querySelectorAll('input[name=method]')) r.checked = r.value === (s.method === 'percent' ? 'percent' : 'points');
     for (const role of D.FIELD_ROLES) $(`f_${role}`).value = (s.fields && s.fields[role]) || '';
     check();
   };
@@ -57,6 +58,9 @@
     if (st.rulesJson) $('rules').value = st.rulesJson; // your exact text, order and formatting kept
     check();
     if (st.orderLost) setStatus($('saveStatus'), 'Saved by an older version: check the weight order above, then click Save.', false);
+    else if (st.source === 'upgraded') setStatus($('saveStatus'), 'Your saved rules were an older copy of the built-in rules, so the current built-in rules are shown and used.', true);
+    else setStatus($('saveStatus'), st.source === 'saved' ? 'Using your edited rules. Reset to syllabus defaults to get built-in updates again.'
+      : 'Using the built-in rules. They update when the extension is updated.', true);
   });
 
   $('rules').addEventListener('input', check);
@@ -78,12 +82,17 @@
       const v = $(`f_${role}`).value.trim();
       if (v) fields[role] = v;
     }
-    // Saved as text: chrome.storage would hand objects back with keys sorted, losing the weight order
-    const settings = { rulesJson: $('rules').value, missingAsZero: $('missingAsZero').checked, fields };
+    // Unchanged built-in rules are saved as "use built-in", so later fixes still reach you. Edited rules are
+    // saved as text: chrome.storage would hand objects back with keys sorted, losing the weight order.
+    const builtIn = D.sameAsDefaults(parseRules().rules);
+    const method = (document.querySelector('input[name=method]:checked') || {}).value === 'percent' ? 'percent' : 'points';
+    const settings = builtIn ? { useDefaults: true, missingAsZero: $('missingAsZero').checked, method, fields }
+      : { rulesJson: $('rules').value, missingAsZero: $('missingAsZero').checked, method, fields };
     chrome.storage.sync.set({ settings }, () => {
       const err = chrome.runtime && chrome.runtime.lastError;
       if (err) setStatus($('saveStatus'), `Couldn't save: ${err.message}`, false);
-      else setStatus($('saveStatus'), 'Saved. Open PlusPortals tabs update right away.', true);
+      else setStatus($('saveStatus'), builtIn ? 'Saved, using the built-in rules (they update with the extension).'
+        : 'Saved your edited rules. Open PlusPortals tabs update right away.', true);
     });
   });
 })();
