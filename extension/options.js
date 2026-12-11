@@ -1,0 +1,83 @@
+(() => {
+  'use strict';
+  const C = globalThis.PPCalc;
+  const D = globalThis.PPDefaults;
+  const $ = id => document.getElementById(id);
+
+  const ROLE_HELP = {
+    cls: 'Class name', name: 'Assignment name', category: 'Category', score: 'Score (earned)',
+    max: 'Max / possible points', percent: '% column (fallback)', weight: 'Assignment weight',
+    catWeight: 'Category weight (shown only)', term: 'Term / marking period', date: 'Date (for “latest term”)',
+  };
+
+  const fieldsBox = $('fields');
+  for (const role of D.FIELD_ROLES) {
+    const label = document.createElement('label');
+    fieldsBox.append(label);
+    const span = document.createElement('span');
+    span.textContent = `${ROLE_HELP[role] || role} — ${role}`;
+    const input = document.createElement('input');
+    input.id = `f_${role}`;
+    input.placeholder = 'auto';
+    input.spellcheck = false;
+    label.append(span, input);
+  }
+
+  const setStatus = (el, text, ok) => { el.textContent = text; el.className = 'status ' + (ok ? 'ok' : 'err'); };
+
+  const parseRules = () => {
+    let rules;
+    try { rules = JSON.parse($('rules').value); }
+    catch (e) { return { errors: [`Not valid JSON: ${e.message}`] }; }
+    return { rules, errors: C.validateRules(rules) };
+  };
+
+  const check = () => {
+    const { errors } = parseRules();
+    $('rules').classList.toggle('bad', errors.length > 0);
+    if (errors.length) setStatus($('rulesStatus'), errors.join('\n'), false);
+    else setStatus($('rulesStatus'), 'Rules look valid.', true);
+    $('save').disabled = errors.length > 0;
+    return errors.length === 0;
+  };
+
+  const show = s => {
+    $('rules').value = JSON.stringify(s.rules, null, 2);
+    $('missingAsZero').checked = s.missingAsZero !== false;
+    for (const role of D.FIELD_ROLES) $(`f_${role}`).value = (s.fields && s.fields[role]) || '';
+    check();
+  };
+
+  chrome.storage.sync.get('settings', r => {
+    const d = D.defaultSettings();
+    const s = r && r.settings;
+    show(s ? { rules: Array.isArray(s.rules) ? s.rules : d.rules, missingAsZero: s.missingAsZero, fields: s.fields || {} } : d);
+  });
+
+  $('rules').addEventListener('input', check);
+  $('format').addEventListener('click', () => {
+    const { rules, errors } = parseRules();
+    if (rules !== undefined && !errors.some(e => e.startsWith('Not valid JSON'))) $('rules').value = JSON.stringify(rules, null, 2);
+    check();
+  });
+  $('reset').addEventListener('click', () => {
+    if (!confirm('Replace the rules in the box with the 2026-27 syllabus defaults? (Not saved until you click Save.)')) return;
+    $('rules').value = JSON.stringify(D.DEFAULT_RULES, null, 2);
+    check();
+  });
+
+  $('save').addEventListener('click', () => {
+    if (!check()) return;
+    const fields = {};
+    for (const role of D.FIELD_ROLES) {
+      const v = $(`f_${role}`).value.trim();
+      if (v) fields[role] = v;
+    }
+    const settings = { rules: parseRules().rules, missingAsZero: $('missingAsZero').checked, fields };
+    chrome.storage.sync.set({ settings }, () => {
+      const err = chrome.runtime && chrome.runtime.lastError;
+      if (err) setStatus($('saveStatus'), `Couldn't save: ${err.message}`, false);
+      else setStatus($('saveStatus'), 'Saved. Open PlusPortals tabs update right away.', true);
+    });
+  });
+})();

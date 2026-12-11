@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mock PlusPortals — grade calculator test page</title>
+  <style>
+    /* Hostile page CSS: the panel's Shadow DOM should ignore all of this */
+    * { font-family: "Comic Sans MS", cursive !important; color: purple; }
+    table, td, th, button, select, details, summary { border: 3px dotted red; background: yellow; font-size: 20px; }
+    body { margin: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Mock PlusPortals</h1>
+  <p>Fake jQuery/Kendo grids load after 1.5 s (add <code>?delay=5000</code> to change). The panel should appear bottom-right.</p>
+  <p><button onclick="mockSwitchData()">Simulate dataSource change (grade the Semester 2 essay)</button></p>
+  <div id="grids"></div>
+
+  <!-- chrome.storage shim (localStorage), fake jQuery + Kendo, then the extension's scripts in manifest order -->
+  <script src="../extension/storage-shim.js"></script>
+  <script src="mock-data.js"></script>
+  <script src="../extension/page.js"></script>
+  <script src="../extension/calc.js"></script>
+  <script src="../extension/defaults.js"></script>
+  <script src="../extension/content.js"></script>
+</body>
+</html>
