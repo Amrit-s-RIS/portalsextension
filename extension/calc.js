@@ -91,7 +91,8 @@
       for (const k of keys) {
         if (used.has(k)) continue;
         const label = `${k} ${titles[k] || ''}`;
-        if (!R.inc.test(label) || (R.exc && R.exc.test(label))) continue;
+        // exc is also tested on the bare field name: with a title appended, /id$/ could never match "MpId"
+        if (!R.inc.test(label) || (R.exc && (R.exc.test(label.trim()) || R.exc.test(k)))) continue;
         const f = fit(k, R.kind);
         if (f >= 0.5 && f > bestFit) { best = k; bestFit = f; }
       }

@@ -23,10 +23,7 @@
 
   // ---------- storage ----------
   const loadSettings = () => new Promise(res => store.sync.get('settings', r => {
-    const s = r && r.settings;
-    const d = D.defaultSettings();
-    settings = s ? { rules: Array.isArray(s.rules) ? s.rules : d.rules, missingAsZero: s.missingAsZero !== false,
-      fields: s.fields && typeof s.fields === 'object' ? s.fields : {} } : d;
+    settings = D.readStoredSettings(r && r.settings);
     res();
   }));
   const loadUi = () => new Promise(res => store.local.get('panel', r => {
@@ -301,8 +298,12 @@
     }
   };
 
+  const ORDER_LOST = 'Your rules were saved by an older version, which lost the order of the weights ("first match wins" may pick the wrong one). Open Rules and click Save once to fix it.';
+  const alertList = () => [...(settings.orderLost ? [ORDER_LOST] : []), ...out.warnings,
+    ...out.grids.flatMap(g => g.problems.map(p => `${g.id}: ${p}`))];
+
   const renderPill = () => {
-    const alerts = out.warnings.length + out.grids.reduce((t, g) => t + g.problems.length, 0) +
+    const alerts = alertList().length +
       out.classes.reduce((t, c) => t + c.notes.filter(n => n.level === 'warn' && !/^Assumption/.test(n.text)).length, 0);
     const graded = out.classes.filter(c => c.letter);
     return h('div', { class: 'pill' },
@@ -335,7 +336,7 @@
       h('button', { type: 'button', class: 'round', title: 'Collapse (Esc)', 'aria-label': 'Collapse', onclick: () => setExpanded(false) }, icon(ICON.up)));
 
     const scroll = h('div', { class: 'scroll' });
-    const alerts = [...out.warnings, ...out.grids.flatMap(g => g.problems.map(p => `${g.id}: ${p}`))];
+    const alerts = alertList();
     for (const a of alerts) scroll.append(h('div', { class: 'alert' }, a));
 
     if (!out.classes.length) {

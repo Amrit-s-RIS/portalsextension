@@ -51,9 +51,12 @@
   };
 
   chrome.storage.sync.get('settings', r => {
-    const d = D.defaultSettings();
     const s = r && r.settings;
-    show(s ? { rules: Array.isArray(s.rules) ? s.rules : d.rules, missingAsZero: s.missingAsZero, fields: s.fields || {} } : d);
+    const st = D.readStoredSettings(s);
+    show(st);
+    if (st.rulesJson) $('rules').value = st.rulesJson; // your exact text, order and formatting kept
+    check();
+    if (st.orderLost) setStatus($('saveStatus'), 'Saved by an older version: check the weight order above, then click Save.', false);
   });
 
   $('rules').addEventListener('input', check);
@@ -75,7 +78,8 @@
       const v = $(`f_${role}`).value.trim();
       if (v) fields[role] = v;
     }
-    const settings = { rules: parseRules().rules, missingAsZero: $('missingAsZero').checked, fields };
+    // Saved as text: chrome.storage would hand objects back with keys sorted, losing the weight order
+    const settings = { rulesJson: $('rules').value, missingAsZero: $('missingAsZero').checked, fields };
     chrome.storage.sync.set({ settings }, () => {
       const err = chrome.runtime && chrome.runtime.lastError;
       if (err) setStatus($('saveStatus'), `Couldn't save: ${err.message}`, false);

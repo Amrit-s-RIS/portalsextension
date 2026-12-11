@@ -257,7 +257,7 @@ test('class matching: whole words, Stat vs Statistics', () => {
   assert.equal(C.matchClassRule('Fundamentals of Art', DEFAULT_RULES).name, 'Fundamentals of Art');
   assert.equal(C.matchClassRule('Particle Physics', DEFAULT_RULES).name, 'AP Physics 1');
   assert.equal(C.matchClassRule('Artificial Intelligence', DEFAULT_RULES), null); // "Art" is not a whole word here
-  assert.equal(C.matchClassRule('Chemistry', DEFAULT_RULES), null);
+  assert.equal(C.matchClassRule('Spanish 3', DEFAULT_RULES), null);
 });
 
 test('a rule that matches no class is reported with the class names found', () => {
@@ -347,4 +347,126 @@ test('matches plusportals-grades.js on total points (same detection and parsing)
   const out = C.compute({ grids }, { rules: [], missingAsZero: true, fields: {} });
   assert.deepEqual(Object.keys(summary), out.classes.map(c => c.label));
   for (const c of out.classes) assert.equal(summary[c.label]['points %'], C.round2(c.exact), c.label);
+});
+
+// ---------------- the real PlusPortals shape (field, class and category names from a live grid; scores made up) ----------------
+test('real PlusPortals grid: detection, class rules and category weights', () => {
+  const columns = [['SectionName', 'Class'], ['Description', 'Description'], ['Category', 'Category'], ['ActivityDate', 'Date'],
+    ['Score', 'Score'], ['PossiblePoints', 'Possible Points'], ['Average', 'Average'], ['Note', 'Note'],
+    ['MpShortName', 'Marking Period'], ['MpId', 'Marking Period']].map(([field, title]) => ({ field, title }));
+  const row = (cls, cat, desc, score, possible) => ({ Id: 0, Title: '', Description: desc, Category: cat, SectionId: 24452,
+    SectionName: cls, ActivityDate: '2026-12-10T08:00:00.000Z', PossiblePoints: possible, Score: score,
+    Average: score === 'Exempt' ? '-' : '88.00%', Note: '', ShortName: desc, MpId: 170, MpShortName: 'Sem' });
+  const rows = [
+    row('Fund Art (A) 0519/03', 'Daily Engagement', '12/10 DE', '3.00', '3.00'),
+    row('Fund Art (A) 0519/03', 'Classwork', 'Storyline Self Portrait Guide', '90.00', '100.00'),
+    row('IB Eng HL1 (D) 0115/02', 'Assignments', 'Essay draft', '18.00', '20.00'),
+    row('IB Env HL1 (H) 0330/02', 'Tests and Quizzes', 'Unit test', '80.00', '100.00'),
+    row('IB Env HL1 (H) 0330/02', 'Homework/Classwork', 'Reading', 'Exempt', '10.00'),
+    row('AP Stat (G) 0214/02', 'Tests/Projects', 'Test 1', '45.00', '50.00'),
+    row('AP Calc BC (B) 0213/02', 'Quizzes', 'Quiz 1', '9.00', '10.00'),
+    row('IBDTechSL1 (F) 0357/01', 'assessments and projects', 'Criterion A', '20.00', '24.00'),
+    row('IBDTechSL1 (F) 0357/01', 'Attndance', 'This is an attendance column.', '27.00', '28.00'),
+    row('AP Phys 1 (C) 0343/01', 'Practical Work', 'Density Lab', '20.00', '20.00'),
+    row('AP Phys 1 (C) 0343/01', 'AP PG', 'Forces Test AP PG', '5.00', '0.00'),
+    row('AP Phys 1 (C) 0343/01', 'Tests & Quizzes', 'Forces Test', '40.00', '50.00'),
+  ];
+  const out = C.compute({ grids: [{ id: 'grdAllAssScores_24452', columns, rows }] }, defaultSettings());
+
+  assert.deepEqual(out.grids[0].F, { max: 'PossiblePoints', score: 'Score', category: 'Category', term: 'MpShortName',
+    date: 'ActivityDate', cls: 'SectionName', name: 'Description' });
+  assert.deepEqual(out.terms, ['Sem']);
+  // the only unmatched rules are for classes not in this schedule
+  assert.deepEqual(out.warnings.map(w => w.match(/^Rule "([^"]+)"/)[1]), ['AP Physics C: E&M', 'AP Chemistry', 'English 3 Honors']);
+  const rule = Object.fromEntries(out.classes.map(c => [c.label, c.rule]));
+  assert.deepEqual(rule, {
+    'Fund Art (A) 0519/03': 'Fundamentals of Art', 'IB Eng HL1 (D) 0115/02': 'IB English HL', 'IB Env HL1 (H) 0330/02': 'IB ESS',
+    'AP Stat (G) 0214/02': 'Statistics', 'AP Calc BC (B) 0213/02': 'AP Calculus BC',
+    'IBDTechSL1 (F) 0357/01': 'IB Design Technology', 'AP Phys 1 (C) 0343/01': 'AP Physics 1' });
+
+  const keyOf = (cls, cat) => out.classes.find(c => c.label === cls).rows.find(r => r.members.some(m => m.category === cat)).key;
+  assert.equal(keyOf('Fund Art (A) 0519/03', 'Daily Engagement'), 'Engage|Daily');
+  assert.equal(keyOf('Fund Art (A) 0519/03', 'Classwork'), 'Project|Classwork');
+  assert.equal(keyOf('IB Env HL1 (H) 0330/02', 'Tests and Quizzes'), 'Test|Exam');
+  assert.equal(keyOf('IB Env HL1 (H) 0330/02', 'Homework/Classwork'), 'Assignment|Homework|HW');
+  assert.equal(keyOf('AP Stat (G) 0214/02', 'Tests/Projects'), 'Test');
+  assert.equal(keyOf('IBDTechSL1 (F) 0357/01', 'Attndance'), '*');
+  assert.equal(keyOf('AP Phys 1 (C) 0343/01', 'Practical Work'), 'Lab|Practical');
+  assert.equal(keyOf('AP Phys 1 (C) 0343/01', 'Tests & Quizzes'), 'Test');
+
+  const phys = out.classes.find(c => c.label === 'AP Phys 1 (C) 0343/01');
+  assert.match(notes(phys), /Excluded.*"Forces Test AP PG" \[AP PG\]/);
+  near(phys.exact, (30 * 100 + 45 * 80) / 75);
+  const ess = out.classes.find(c => c.label === 'IB Env HL1 (H) 0330/02');
+  assert.match(notes(ess), /1 ungraded \/ excused/); // "Exempt"
+  near(out.classes.find(c => c.label === 'IBDTechSL1 (F) 0357/01').exact, 47 / 52 * 100);
+});
+
+// ---------------- stored settings keep the weight order ----------------
+test('rules saved as JSON text keep their weight order; old object saves are flagged', () => {
+  const { readStoredSettings } = require('../extension/defaults.js');
+  const rules = [{ name: 'X', match: 'X', weights: { 'Final': 15, 'Exam': 85 } }];
+  const fresh = readStoredSettings({ rulesJson: JSON.stringify(rules), missingAsZero: false });
+  assert.deepEqual(Object.keys(fresh.rules[0].weights), ['Final', 'Exam']);
+  assert.equal(fresh.orderLost, false);
+  assert.equal(fresh.missingAsZero, false);
+  assert.equal(C.matchCategory('Final Exam', fresh.rules[0].weights).key, 'Final');
+
+  // What chrome.storage hands back for an object: keys sorted, so "Exam" now wins for "Final Exam"
+  const sorted = readStoredSettings({ rules: [{ name: 'X', match: 'X', weights: { 'Exam': 85, 'Final': 15 } }] });
+  assert.equal(sorted.orderLost, true);
+  assert.equal(C.matchCategory('Final Exam', sorted.rules[0].weights).key, 'Exam');
+
+  assert.deepEqual(readStoredSettings(undefined).rules, DEFAULT_RULES);
+  assert.deepEqual(readStoredSettings({ rulesJson: 'not json' }).rules, DEFAULT_RULES);
+});
+
+// ---------------- AP Physics C, AP Chemistry, English 3 Honors ----------------
+test('new syllabi: class names go to the right rule without clashing', () => {
+  const ruleFor = n => (C.matchClassRule(n, DEFAULT_RULES) || {}).name;
+  assert.equal(ruleFor('AP Phys C (D) 0345/01'), 'AP Physics C: E&M');
+  assert.equal(ruleFor('AP Physics C: E&M'), 'AP Physics C: E&M');
+  assert.equal(ruleFor('AP PhysC E&M (A) 0346/01'), 'AP Physics C: E&M');
+  assert.equal(ruleFor('AP Phys 1 (C) 0343/01'), 'AP Physics 1'); // the "(C)" section letter isn't "Phys C"
+  assert.equal(ruleFor('AP Chem (E) 0350/01'), 'AP Chemistry');
+  assert.equal(ruleFor('AP Chemistry'), 'AP Chemistry');
+  assert.equal(ruleFor('Eng 3 H (B) 0120/01'), 'English 3 Honors');
+  assert.equal(ruleFor('English 3 Honors'), 'English 3 Honors');
+  assert.equal(ruleFor('IB Eng HL1 (D) 0115/02'), 'IB English HL');
+});
+
+test('new syllabi: categories map to the syllabus weights', () => {
+  const w = n => DEFAULT_RULES.find(r => r.name === n).weights;
+  const key = (n, cat) => (C.matchCategory(cat, w(n)) || {}).key;
+  assert.equal(key('AP Physics C: E&M', 'Final Exam'), 'Final');
+  assert.equal(key('AP Physics C: E&M', 'Exams'), 'Exam|Test');
+  assert.equal(key('AP Physics C: E&M', 'Quizzes'), 'Quiz');
+  assert.equal(key('AP Physics C: E&M', 'Participation'), 'Engage|Daily|Participation');
+  assert.equal(key('AP Physics C: E&M', 'Problem Sets'), 'Homework|HW|Problem');
+  assert.equal(key('AP Physics C: E&M', 'Labs'), 'Lab|Practical');
+  assert.equal(key('AP Chemistry', 'Final Exam'), 'Final');
+  assert.equal(key('AP Chemistry', 'Classwork/Homework'), 'Classwork|Homework|HW');
+  assert.equal(key('AP Chemistry', 'Tests and Quizzes'), 'Test|Quiz|Exam');
+  assert.equal(key('AP Chemistry', 'Labs/Projects'), 'Lab|Project');
+  assert.equal(key('AP Chemistry', 'Pre-labs'), 'Lab|Project');
+  assert.equal(key('English 3 Honors', 'Daily Engagement'), 'Engage|Daily');
+  assert.equal(key('English 3 Honors', 'Classwork'), 'Classwork');
+  for (const n of ['AP Physics C: E&M', 'AP Chemistry', 'English 3 Honors']) {
+    assert.equal(Object.values(w(n)).reduce((a, b) => a + b, 0), 100, n);
+  }
+});
+
+test('AP Chemistry semester 2 (no final) matches the syllabus percentages', () => {
+  const c = cls(run([
+    ['AP Chem (E) 0350/01', 'Homework/Classwork', 'HW 1', 10, 10],
+    ['AP Chem (E) 0350/01', 'Daily Engagement', 'DE', 5, 5],
+    ['AP Chem (E) 0350/01', 'Tests', 'Unit 1 Test', 45, 50],
+    ['AP Chem (E) 0350/01', 'Labs', 'Titration', 18, 20],
+  ]), 'AP Chem (E) 0350/01');
+  const share = k => C.round2(c.rows.find(r => r.key === k).share);
+  // Syllabus: "Homework and Daily engagement will be 5.9%, tests/quizzes will be 64.7%, and labs will be 23.5%"
+  assert.equal(Math.round(share('Classwork|Homework|HW') * 10) / 10, 5.9);
+  assert.equal(Math.round(share('Engage|Daily') * 10) / 10, 5.9);
+  assert.equal(Math.round(share('Test|Quiz|Exam') * 10) / 10, 64.7);
+  assert.equal(Math.round(share('Lab|Project') * 10) / 10, 23.5);
 });
