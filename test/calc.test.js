@@ -389,7 +389,7 @@ test('real PlusPortals grid: detection, class rules and category weights', () =>
     date: 'ActivityDate', cls: 'SectionName', name: 'Description' });
   assert.deepEqual(out.terms, ['Sem']);
   assert.deepEqual(out.warnings, []); // every class has a rule; rules for other schedules are just listed
-  assert.deepEqual(out.unusedRules, ['AP Physics C: E&M', 'AP Chemistry', 'English 3 Honors']);
+  assert.deepEqual(out.unusedRules, ['AP Physics C: E&M', 'AP Chemistry', 'Psychology', 'English 3 Honors']);
   const rule = Object.fromEntries(out.classes.map(c => [c.label, c.rule]));
   assert.deepEqual(rule, {
     'Fund Art (A) 0519/03': 'Fundamentals of Art', 'IB Eng HL1 (D) 0115/02': 'IB English HL', 'IB Env HL1 (H) 0330/02': 'IB ESS',
@@ -609,4 +609,27 @@ test('IB English HL uses its syllabus weights with the real categories', () => {
   assert.equal(e.mode, 'weighted');
   near(e.exact, (5 * 100 + 80 * (51 / 55 * 100)) / 85);
   assert.match(notes(e), /No grades yet: Final \(15\)/);
+});
+
+// ---------------- Psychology (AP or regular) ----------------
+test('Psychology matches any psych class and maps the syllabus categories', () => {
+  const ruleFor = n => (C.matchClassRule(n, DEFAULT_RULES) || {}).name || null;
+  for (const n of ['AP Psych (A) 0410/01', 'Psychology (C) 0411/02', 'Psych 1 (D) 0412/01', 'APPsych (B) 0413/01', 'AP Psy (E) 0414/01', 'AP Psychology'])
+    assert.equal(ruleFor(n), 'Psychology', n);
+  assert.equal(ruleFor('AP Phys 1 (C) 0343/01'), 'AP Physics 1');
+  const w = DEFAULT_RULES.find(r => r.name === 'Psychology').weights;
+  assert.equal(Object.values(w).reduce((x, y) => x + y, 0), 100);
+  const key = cat => (C.matchCategory(cat, w) || {}).key;
+  assert.equal(key('Final Exam'), 'Final');
+  assert.equal(key('Engagement'), 'Engage|Daily');
+  assert.equal(key('Projects/Quizzes/Tests/Essays'), 'Project|Quiz|Test|Essay|Exam');
+  assert.equal(key('Unit Test'), 'Project|Quiz|Test|Essay|Exam');
+  assert.equal(key('HW/CW/Notes'), 'HW|CW|Homework|Classwork|Note');
+  assert.equal(key('Notes'), 'HW|CW|Homework|Classwork|Note');
+  const p = cls(run([
+    ['AP Psych (A) 0410/01', 'Engagement', 'DE', 5, 5],
+    ['AP Psych (A) 0410/01', 'Projects/Quizzes/Tests/Essays', 'Unit 1 Test', 40, 50],
+    ['AP Psych (A) 0410/01', 'HW/CW/Notes', 'Ch 1 notes', 9, 10],
+  ]), 'AP Psych (A) 0410/01');
+  near(p.exact, (5 * 100 + 70 * 80 + 10 * 90) / 85);
 });
