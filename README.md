@@ -2,13 +2,28 @@
 
 Shows your class grades on PlusPortals, calculated from each syllabus's category weights. It does the same job as `plusportals-grades.js`, but runs on its own every time you open PlusPortals. Everything is calculated in your browser. The extension makes no network requests, has no analytics, and only asks for the `storage` permission plus access to plusportals.com.
 
-## Install
+## Install (about 2 minutes, Chrome on a computer)
 
-1. Open `chrome://extensions` and turn on **Developer mode** (top right).
-2. Click **Load unpacked** and pick the **`extension`** folder in this repo.
-3. Open PlusPortals and go to the page with your assignment scores (where `$('[id^=grdAllAssScores_]')` works). A **Grades** panel appears in the bottom-right corner within a few seconds.
+1. **Download it.** On this GitHub page, click the green **Code** button, then **Download ZIP**.
+2. **Unzip it.** Open your Downloads folder, right-click **portalsextension-main.zip**, and choose **Extract All** (on a Mac, just double-click it). Move the unzipped **portalsextension-main** folder somewhere you won't delete it, like Documents.
+3. **Open Chrome's extensions page.** Type `chrome://extensions` in the address bar and press Enter.
+4. **Turn on Developer mode.** It's the switch in the top-right corner.
+5. **Add the extension.** Click **Load unpacked** (top left), open the **portalsextension-main** folder, click the **extension** folder inside it once, then click **Select Folder**.
+6. **Pin it (optional).** Click the puzzle-piece icon next to the address bar, then the pin next to **PlusPortals Grade Calculator**.
+7. **Use it.** Log in to PlusPortals. A small black bar with your letter grades appears at the top of the page. Click it to see the details.
 
-After you edit any file, click the reload icon on the extension's card in `chrome://extensions`, then reload PlusPortals.
+Chrome may show a "Disable developer mode extensions" message when it starts. Click the **X** to close it. Don't click Disable.
+
+### Updating to a new version
+
+1. Download the ZIP again and unzip it.
+2. Replace your old **portalsextension-main** folder with the new one, in the same place. Keeping the same spot keeps your settings.
+3. Go to `chrome://extensions` and click the circular reload arrow on the **PlusPortals Grade Calculator** card.
+4. Refresh PlusPortals. The version is shown at the bottom of the grades panel.
+
+### For developers
+
+The extension is the `extension` folder, loaded unpacked. After editing any file, click the reload arrow on its card in `chrome://extensions`, then refresh PlusPortals.
 
 ## The panel
 
